@@ -1,0 +1,71 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.lock.hcl
+terraform.tfvars
+*.tfplan
+*.tfplan.json
+
+# Kubernetes
+kubeconfig
+*.kubeconfig
+*-kubeconfig.yaml
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Secrets
+*.pem
+*.key
+*.crt
+*.p12
+secrets/
+.env
+.env.local
+*.secret
+
+# Logs
+*.log
+logs/
+
+# Cloud credentials
+.aws/
+.azure/
+.gcloud/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.bak
+
+# Docker
+.dockerignore
+
+# Helm
+charts/*/charts/
+*.tgz
+
+# CI/CD artifacts
+.github/artifacts/

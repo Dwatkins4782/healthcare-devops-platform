@@ -1,0 +1,32 @@
+# VM Migration Example Configuration
+
+vm_id: "i-1234567890abcdef0"
+vm_name: "healthcare-analytics-server"
+
+# Migration strategy: lift-and-shift | refactor-minimal | redesign-recommended
+migration_strategy: "lift-and-shift"
+
+# Target Kubernetes configuration
+kubernetes_namespace: "ml-workloads"
+replicas: 3
+
+# Container configuration
+container_image: "healthcare-registry/analytics-server:v1.0.0"
+port: 8080
+
+# Resource configuration
+memory_request: "2Gi"
+memory_limit: "4Gi"
+cpu_request: "1"
+cpu_limit: "2"
+
+# Application details
+application_type: "web-service"
+dependencies:
+  - "postgresql"
+  - "redis"
+
+# Compliance requirements
+compliance_labels:
+  hipaa: "true"
+  soc2: "true"

@@ -1,0 +1,163 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tensorflow-distributed-training
+  namespace: ml-workloads
+  labels:
+    app: tensorflow-training
+    framework: tensorflow
+    compliance: hipaa-compliant
+spec:
+  replicas: 3  # 1 parameter server + 2 workers
+  selector:
+    matchLabels:
+      app: tensorflow-training
+  template:
+    metadata:
+      labels:
+        app: tensorflow-training
+        framework: tensorflow
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: ml-training-sa
+      
+      # Security context for HIPAA compliance
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      
+      # Assign to GPU nodes with tolerations
+      nodeSelector:
+        workload: ml-gpu
+      
+      tolerations:
+      - key: nvidia.com/gpu
+        operator: Equal
+        value: "true"
+        effect: NoSchedule
+      
+      containers:
+      - name: tensorflow-training
+        image: tensorflow/tensorflow:latest-gpu
+        imagePullPolicy: Always
+        
+        # Security context
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        
+        # Resource limits for cost control
+        resources:
+          requests:
+            memory: "8Gi"
+            cpu: "2"
+            nvidia.com/gpu: "1"
+          limits:
+            memory: "16Gi"
+            cpu: "4"
+            nvidia.com/gpu: "1"
+        
+        # Environment variables
+        env:
+        - name: TF_CONFIG
+          valueFrom:
+            configMapKeyRef:
+              name: tf-distributed-config
+              key: TF_CONFIG
+        - name: DATASET_PATH
+          value: "/data/healthcare-models"
+        - name: MODEL_OUTPUT_PATH
+          value: "/models/output"
+        - name: PYTHONUNBUFFERED
+          value: "1"
+        
+        # Volume mounts
+        volumeMounts:
+        - name: data-volume
+          mountPath: /data
+          readOnly: true
+        - name: model-output
+          mountPath: /models
+        - name: tmp
+          mountPath: /tmp
+        - name: cache
+          mountPath: /.cache
+        
+        # Health checks
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8000
+          initialDelaySeconds: 60
+          periodSeconds: 30
+        
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+      
+      volumes:
+      - name: data-volume
+        persistentVolumeClaim:
+          claimName: ml-training-data-pvc
+      - name: model-output
+        persistentVolumeClaim:
+          claimName: ml-model-output-pvc
+      - name: tmp
+        emptyDir: {}
+      - name: cache
+        emptyDir: {}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tensorflow-training-svc
+  namespace: ml-workloads
+  labels:
+    app: tensorflow-training
+spec:
+  selector:
+    app: tensorflow-training
+  ports:
+  - name: metrics
+    port: 8000
+    targetPort: 8000
+    protocol: TCP
+  clusterIP: None  # Headless service for distributed training
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tf-distributed-config
+  namespace: ml-workloads
+data:
+  TF_CONFIG: |
+    {
+      "cluster": {
+        "worker": ["tensorflow-training-0:2222", "tensorflow-training-1:2222"],
+        "ps": ["tensorflow-training-2:2222"]
+      },
+      "task": {"type": "worker", "index": 0}
+    }
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ml-training-sa
+  namespace: ml-workloads
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::ACCOUNT_ID:role/ml-training-role
