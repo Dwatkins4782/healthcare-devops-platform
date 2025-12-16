@@ -139,3 +139,44 @@ kind: ServiceAccount
 metadata:
   name: ml-inference-sa
   namespace: ml-workloads
+  labels:
+    app: inference-service
+    tier: api
+  annotations:
+    description: "Service account for ML inference API with minimal privileges"
+automountServiceAccountToken: false
+imagePullSecrets:
+- name: healthcare-ml-registry-secret
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ml-inference-role
+  namespace: ml-workloads
+rules:
+- apiGroups: [""]
+  resources: ["configmaps"]
+  verbs: ["get", "list"]
+- apiGroups: [""]
+  resources: ["secrets"]
+  resourceNames: ["ml-model-credentials"]
+  verbs: ["get"]
+- apiGroups: [""]
+  resources: ["persistentvolumeclaims"]
+  verbs: ["get"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ml-inference-rolebinding
+  namespace: ml-workloads
+subjects:
+- kind: ServiceAccount
+  name: ml-inference-sa
+  namespace: ml-workloads
+roleRef:
+  kind: Role
+  name: ml-inference-role
+  apiGroup: rbac.authorization.k8s.io
